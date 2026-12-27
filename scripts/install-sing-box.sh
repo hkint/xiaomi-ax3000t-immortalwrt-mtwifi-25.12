@@ -36,6 +36,20 @@ mapfile -t archives < <(find "$tmp_dir" -maxdepth 1 -type f -name '*linux-arm64-
   exit 1
 }
 archive="${archives[0]}"
+archive_name="${archive##*/}"
+case "$archive_name" in
+  sing-box-*-linux-arm64-musl.tar.gz) ;;
+  *) echo "unexpected sing-box archive name: $archive_name" >&2; exit 1 ;;
+esac
+sing_box_version="${archive_name#sing-box-}"
+sing_box_version="${sing_box_version%-linux-arm64-musl.tar.gz}"
+[ -n "$sing_box_version" ] || { echo "failed to determine sing-box version from $archive_name" >&2; exit 1; }
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  {
+    echo "version=$sing_box_version"
+    echo "release_repo=$RELEASE_REPO"
+  } >> "$GITHUB_OUTPUT"
+fi
 tar -tzf "$archive" > "$tmp_dir/archive-members"
 mapfile -t sing_box_members < <(grep -E '(^|/)sing-box$' "$tmp_dir/archive-members" || true)
 [ "${#sing_box_members[@]}" -eq 1 ] || {

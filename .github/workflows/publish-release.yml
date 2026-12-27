@@ -82,10 +82,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="ax3000t-mtkuboot"
-          TITLE="AX3000T MTK U-Boot Firmware $(date +'%Y-%m-%d')"
-          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
-          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" >/dev/null 2>&1 || true
+          TAG="${{ steps.resolve.outputs.artifact }}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          TITLE="AX3000T MTK U-Boot Firmware $(date +'%Y-%m-%d') (publish run ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT})"
           gh release create "$TAG" firmware/* \
             --title "$TITLE" \
             --latest \

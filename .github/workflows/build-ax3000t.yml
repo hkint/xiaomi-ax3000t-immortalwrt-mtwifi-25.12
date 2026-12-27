@@ -100,6 +100,7 @@ jobs:
           done
           echo "sha=$(git -C openwrt rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "short_sha=$(git -C openwrt rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "commit_date=$(git -C openwrt show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Restore build cache
         uses: actions/cache@v6
@@ -132,6 +133,7 @@ jobs:
           ./scripts/feeds install -a
 
       - name: Inject selected sing-box binary for momo
+        id: sing-box
         env:
           GH_TOKEN: ${{ github.token }}
           SING_BOX_SOURCE: ${{ inputs.sing_box_source || 'official' }}
@@ -178,6 +180,9 @@ jobs:
           retention-days: 7
 
       - name: Collect and upload firmware
+        env:
+          SING_BOX_VERSION: ${{ steps.sing-box.outputs.version }}
+          SING_BOX_RELEASE_REPO: ${{ steps.sing-box.outputs.release_repo }}
         run: |
           set -euo pipefail
           mkdir -p firmware
@@ -195,11 +200,13 @@ jobs:
           ls -lh firmware
 
           SHORT_SHA="${{ steps.source.outputs.short_sha }}"
+          SOURCE_COMMIT_DATE="${{ steps.source.outputs.commit_date }}"
           {
             echo "## ImmortalWrt 25.12 AX3000T (MTK U-Boot)"
             echo
             echo "- Device: xiaomi_mi-router-ax3000t-mtkuboot (MTK U-Boot layout)"
-            echo "- Source: ${SOURCE_REPO} (${SOURCE_BRANCH} @ ${SHORT_SHA})"
+            echo "- Source: ${SOURCE_REPO} (${SOURCE_BRANCH} @ ${SHORT_SHA}, commit date: ${SOURCE_COMMIT_DATE})"
+            echo "- sing-box: v${SING_BOX_VERSION} ([${SING_BOX_RELEASE_REPO}](https://github.com/${SING_BOX_RELEASE_REPO}/releases))"
             echo "- Built: $(date +'%Y-%m-%d %H:%M %Z')"
             echo "- Default LAN IP: 192.168.31.1"
             echo
@@ -254,10 +261,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="ax3000t-mtkuboot"
-          TITLE="AX3000T MTK U-Boot Firmware $(date +'%Y-%m-%d')"
-          gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
-          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" >/dev/null 2>&1 || true
+          TAG="ax3000t-mtkuboot-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          TITLE="AX3000T MTK U-Boot Firmware $(date +'%Y-%m-%d') (run ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT})"
           gh release create "$TAG" firmware/* \
             --title "$TITLE" \
             --latest \
