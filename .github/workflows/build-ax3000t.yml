@@ -11,6 +11,13 @@ on:
         description: "ImmortalWrt source branch"
         type: string
         default: "25.12"
+      sing_box_source:
+        description: "sing-box binary source"
+        type: choice
+        options:
+          - official
+          - refind
+        default: official
   schedule:
     - cron: "55 5 * * 5"
 
@@ -124,10 +131,11 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Inject official sing-box for momo
+      - name: Inject selected sing-box binary for momo
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/install-sing-box.sh "$GITHUB_WORKSPACE/openwrt"
+          SING_BOX_SOURCE: ${{ inputs.sing_box_source || 'official' }}
+        run: scripts/install-sing-box.sh "$GITHUB_WORKSPACE/openwrt" "$SING_BOX_SOURCE"
 
       - name: Configure AX3000T MTK U-Boot profile
         run: >-

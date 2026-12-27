@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Install the latest official ARM64 musl sing-box binary for momo in an OpenWrt tree.
-SRC="${1:?usage: install-sing-box.sh <openwrt-src>}"
+# Install the latest ARM64 musl sing-box binary for momo in an OpenWrt tree.
+SRC="${1:?usage: install-sing-box.sh <openwrt-src> [official|refind]}"
+SING_BOX_SOURCE="${2:-official}"
+case "$SING_BOX_SOURCE" in
+  official) RELEASE_REPO="SagerNet/sing-box" ;;
+  refind) RELEASE_REPO="reF1nd/sing-box-releases" ;;
+  *) echo "unsupported sing-box source: $SING_BOX_SOURCE (expected official or refind)" >&2; exit 1 ;;
+esac
 cd "$SRC"
 
 mapfile -d '' -t momo_makefiles < <(find feeds/ -path '*/momo/*' -name Makefile -print0)
@@ -21,12 +27,12 @@ done
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 mkdir -p files/usr/bin
-gh release download -R SagerNet/sing-box \
+gh release download -R "$RELEASE_REPO" \
   --pattern '*linux-arm64-musl.tar.gz' \
   --dir "$tmp_dir"
 mapfile -t archives < <(find "$tmp_dir" -maxdepth 1 -type f -name '*linux-arm64-musl.tar.gz' -print)
 [ "${#archives[@]}" -eq 1 ] || {
-  echo "expected exactly one official linux-arm64-musl archive, found ${#archives[@]}" >&2
+  echo "expected exactly one linux-arm64-musl archive from $RELEASE_REPO, found ${#archives[@]}" >&2
   exit 1
 }
 archive="${archives[0]}"
